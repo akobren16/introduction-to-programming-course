@@ -25,6 +25,9 @@ def assess_scene(scene, max_cloud):
 def review_scenes(records, max_cloud):
     """Return a new scene_id/status dictionary for every input record."""
     results = []
+    for scene in records:
+        status = assess_scene(scene, max_cloud)
+        results.append({"scene_id": scene["scene_id"], "status": status})
     # TASK C2: write a loop that assesses each scene and appends its result.
     return results
 
@@ -32,6 +35,9 @@ def review_scenes(records, max_cloud):
 def summarize_results(results):
     """Count the stored statuses, including three zero counts for empty input."""
     counts = {"ELIGIBLE": 0, "CLOUDY": 0, "INVALID": 0}
+    for result in results:
+        status = result["status"]
+        counts[status] += 1 
     # TASK C3: write a loop that counts the status in each result dictionary.
     return counts
 
@@ -41,7 +47,7 @@ def main():
     scenes = pd.read_csv(INPUT_PATH)
     records = scenes.to_dict(orient="records")
     results = review_scenes(records, MAX_CLOUD)
-    counts = summarize_results(results)
+    counts = summarize_results(results)     
 
     report = pd.DataFrame(results, columns=["scene_id", "status"])
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -49,7 +55,7 @@ def main():
 
     print("Input records:", len(records))
     print("Report rows:", len(results))
-    print(report.to_string(index=False))
+    print(report.to_string(index=False))    
     print("Counts:", counts)
     print("Saved:", OUTPUT_PATH)
 
