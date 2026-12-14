@@ -7,7 +7,8 @@ import matplotlib.pyplot as plt
 import pandas as pd
 
 #A0. Import the two functions from station_offset.py that you will use.
-
+from station_offset import read_positions, estimate_offset
+#keeping the imports in the lab08 folder, so that the lab08 code can be run independently of lab07 and if there's a mistake you need to fix it in only one place
 
 LAB_DIR = Path(__file__).resolve().parent
 DATA_DIR = LAB_DIR / "data"
@@ -30,6 +31,14 @@ def parse_args():
     )
 
     # E. Add the two date options and check their order.
+    parser.add_argument(
+        "--before-date", type=str, default=BEFORE_DATE,
+        help="Start date for offset comparison (default: 2004-09-27)."
+    )
+    parser.add_argument(
+        "--after-date", type=str, default=AFTER_DATE,
+        help="End date for offset comparison (default: 2004-09-29)."
+    )
     return parser.parse_args()
 
 
@@ -39,9 +48,18 @@ def summarize_stations(position_files, before_date, after_date):
 
     # A. Loop over position_files. Read each file and estimate its offset.
     # Use the file stem as station_id and append one dictionary per file.
-
+    for each_path in position_files:
+        positions = read_positions(each_path)
+        offset = estimate_offset(positions, before_date, after_date)
+        row = {"station_id": each_path.stem}
+        if offset is None:
+            row["status"] = "comparison unavailable"
+        else:
+            row["status"] = "ok"
+            row.update(offset)
+        print(row)
+        rows.append(row)
     return pd.DataFrame(rows, columns=OFFSET_COLUMNS)
-
 
 def draw_fault(saf_path):
     """Add the San Andreas Fault traces to the current figure."""
@@ -69,7 +87,11 @@ def draw_map(map_rows, output_path, before_date, after_date, saf_path=None):
     arrows = None
     if not vectors.empty:
         # C. Replace pass with a plt.quiver call and assign its result to arrows.
-        pass
+        arrows = plt.quiver(
+            vectors["east_km"], vectors["north_km"],
+            vectors["delta_east_mm"], vectors["delta_north_mm"],
+            angles="xy", scale_units="xy", scale=16, color="#842d5b", width=0.004, pivot="tail",                
+                            )
     if arrows is not None:
         plt.quiverkey(arrows, 0.13, 0.785, 50, "50 mm", labelpos="E", coordinates="axes")
 
@@ -117,9 +139,10 @@ def main():
     print(offsets.round(3).to_string(index=False))
 
     # B1. Read data/stations.csv into locations with pandas.
-    locations = None
+    locations = pd.read_csv(DATA_DIR / "stations.csv")
     # B2. Merge offsets and locations using the station_id column.
-    map_rows = None
+    map_rows = offsets.merge(locations, on="station_id", how="left")
+    
     if map_rows is None:
         print("Complete B to attach station locations.")
         return
